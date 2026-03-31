@@ -27,8 +27,8 @@ export default function Home() {
   const [streamLogs, setStreamLogs] = useState<string[]>([]);
   const [suggestingSkills, setSuggestingSkills] = useState(false);
 
-  const [jobTitle, setJobTitle] = useState("前端开发工程师");
-  const [company, setCompany] = useState("某互联网公司");
+  const [jobTitle, setJobTitle] = useState("Java开发工程师");
+  const [company, setCompany] = useState("中电金信");
   const [jdText, setJdText] = useState("");
   const [name, setName] = useState("张三");
   const [contact, setContact] = useState("zhangsan@email.com | 13800001111");
@@ -244,10 +244,10 @@ export default function Home() {
           {error ? <p className="errorText">{error}</p> : null}
         </section>
 
-        {workflowStatus && (
+        {(workflowStatus || loading) && (
           <section className="panel">
             <h2 className="panelTitle">生成进度</h2>
-            <WorkflowProgress status={workflowStatus} />
+            {workflowStatus && <WorkflowProgress status={workflowStatus} />}
             {streamLogs.length > 0 && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800">

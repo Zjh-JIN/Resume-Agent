@@ -104,7 +104,7 @@ export default function Home() {
 
         for (const line of lines) {
           if (!line.trim() || !line.startsWith("data: ")) continue;
-          const jsonStr = line
+          const jsonStr = line.slice(6);
           try {
             const msg = JSON.parse(jsonStr);
             if (msg.type === "status") {

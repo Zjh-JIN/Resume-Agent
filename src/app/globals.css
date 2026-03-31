@@ -258,6 +258,89 @@ body {
   gap: 6px;
 }
 
+.workflow-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workflow-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workflow-step-wrapper {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  background: #e5e7eb;
+  color: #6b7280;
+}
+
+.workflow-step.active .step-circle {
+  background: #2563eb;
+  color: #fff;
+}
+
+.workflow-step.completed .step-circle {
+  background: #10b981;
+  color: #fff;
+}
+
+.step-label {
+  font-size: 12px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.workflow-step.active .step-label {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.workflow-step.completed .step-label {
+  color: #10b981;
+}
+
+.step-connector {
+  flex: 1;
+  height: 2px;
+  background: #e5e7eb;
+  margin: 0 8px;
+}
+
+.step-connector.completed {
+  background: #10b981;
+}
+
+.workflow-message {
+  font-size: 13px;
+  color: #4b5563;
+  text-align: center;
+  padding: 8px;
+  background: #f9fafb;
+  border-radius: 6px;
+}
+
 @media (max-width: 1024px) {
   .resumeGrid,
   .grid2,

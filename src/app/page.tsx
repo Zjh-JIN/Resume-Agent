@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import ResumePreview from "@/components/ResumePreview";
+import WorkflowProgress from "@/components/WorkflowProgress";
 import type { ResumeBundle } from "@/lib/schema/resume";
+import type { WorkflowStatus } from "@/lib/workflow/types";
 
 type SkillRow = {
   name: string;
@@ -21,6 +23,9 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [bundle, setBundle] = useState<ResumeBundle | null>(null);
+  const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus | null>(null);
+  const [streamLogs, setStreamLogs] = useState<string[]>([]);
+  const [suggestingSkills, setSuggestingSkills] = useState(false);
 
   const [jobTitle, setJobTitle] = useState("前端开发工程师");
   const [company, setCompany] = useState("某互联网公司");
@@ -31,17 +36,43 @@ export default function Home() {
   const [userRawText, setUserRawText] = useState("");
   const [skills, setSkills] = useState<SkillRow[]>(defaultSkills);
 
+  async function handleSuggestSkills() {
+    if (!jdText || !userRawText) {
+      setError("请先填写JD和候选人经历");
+      return;
+    }
+    setSuggestingSkills(true);
+    setError("");
+    try {
+      const resp = await fetch("/api/suggest-skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jdText, userRawText }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error ?? "分析失败");
+      if (data.skills && Array.isArray(data.skills)) {
+        setSkills(data.skills);
+      }
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "请求失败";
+      setError(message);
+    } finally {
+      setSuggestingSkills(false);
+    }
+  }
+
   async function handleGenerate() {
     setError("");
     setBundle(null);
+    setWorkflowStatus(null);
+    setStreamLogs([]);
     setLoading(true);
 
     try {
       const resp = await fetch("/api/generate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobTitle,
           company,
@@ -51,11 +82,45 @@ export default function Home() {
           userSkills: skills,
         }),
       });
-      const data = await resp.json();
+
       if (!resp.ok) {
+        const data = await resp.json();
         throw new Error(data?.error ?? "生成失败");
       }
-      setBundle(data as ResumeBundle);
+
+      const reader = resp.body?.getReader();
+      if (!reader) throw new Error("无法读取响应流");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.trim() || !line.startsWith("data: ")) continue;
+          const jsonStr = line
+          try {
+            const msg = JSON.parse(jsonStr);
+            if (msg.type === "status") {
+              setWorkflowStatus(msg.data);
+            } else if (msg.type === "chunk") {
+              setStreamLogs((prev) => [...prev, msg.data]);
+            } else if (msg.type === "result") {
+              setBundle(msg.data);
+            } else if (msg.type === "error") {
+              throw new Error(msg.data);
+            }
+          } catch (e) {
+            console.error("解析消息失败:", e);
+          }
+        }
+      }
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "请求失败";
       setError(message);
@@ -122,7 +187,16 @@ export default function Home() {
           </label>
 
           <div className="field">
-            <span>技能清单（掌握周期）</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>技能清单（掌握周期）</span>
+              <button
+                className="text-sm px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+                onClick={handleSuggestSkills}
+                disabled={suggestingSkills || !jdText || !userRawText}
+              >
+                {suggestingSkills ? "分析中..." : "智能分析技能"}
+              </button>
+            </div>
             <div className="skillEditor">
               {skills.map((s, idx) => (
                 <div key={idx} className="skillRow">
@@ -169,6 +243,25 @@ export default function Home() {
           </p>
           {error ? <p className="errorText">{error}</p> : null}
         </section>
+
+        {workflowStatus && (
+          <section className="panel">
+            <h2 className="panelTitle">生成进度</h2>
+            <WorkflowProgress status={workflowStatus} />
+            {streamLogs.length > 0 && (
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800">
+                  查看详细过程 ({streamLogs.length} 条)
+                </summary>
+                <div className="mt-2 p-3 bg-gray-50 rounded text-sm max-h-48 overflow-y-auto">
+                  {streamLogs.map((log, idx) => (
+                    <div key={idx} className="text-gray-700 py-1">• {log}</div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </section>
+        )}
 
         {bundle ? (
           <>
